@@ -153,7 +153,7 @@ while ($true)
         [System.IO.File]::WriteAllText($apiFile, "ERROR=API OFFLINE", $utf8NoBom)
     }
 
-    Start-Sleep -Seconds 5
+    Start-Sleep -Seconds 2
 }
 """
 
@@ -2291,7 +2291,7 @@ def montar_subaba_system(parent):
 
         agora = time.time()
 
-        if not estado_lhm["ocupado"] and (estado_lhm["forcar"] or agora - estado_lhm["ultima"] >= 4):
+        if not estado_lhm["ocupado"] and (estado_lhm["forcar"] or agora - estado_lhm["ultima"] >= 2):
             estado_lhm["forcar"] = False
             estado_lhm["ocupado"] = True
             estado_lhm["ultima"] = agora
