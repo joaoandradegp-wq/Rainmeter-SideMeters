@@ -1,8 +1,11 @@
 import configparser
 import ctypes
 import os
+import re
+import subprocess
 import sys
 import time
+import unicodedata
 
 
 def detectar_portugues_brasil():
@@ -19,15 +22,56 @@ def tr(pt, en):
     return pt if IDIOMA_PT else en
 
 
+def chave_nome(nome):
+    # ordem alfabética ignorando maiúsculas e acentos
+    texto = unicodedata.normalize("NFKD", str(nome))
+    return "".join(c for c in texto if not unicodedata.combining(c)).casefold()
+
+
+def localizar_skins_root():
+    padrao = os.path.expanduser(r"~\Documents\Rainmeter\Skins")
+    ini = os.path.join(os.environ.get("APPDATA", ""), "Rainmeter", "Rainmeter.ini")
+
+    try:
+        with open(ini, "rb") as f:
+            dados = f.read()
+
+        if dados.startswith((b"\xff\xfe", b"\xfe\xff")):
+            texto = dados.decode("utf-16")
+        else:
+            texto = dados.decode("utf-8-sig", errors="replace")
+
+        m = re.search(r"(?im)^\s*SkinPath\s*=\s*(.+?)\s*$", texto)
+
+        if m:
+            caminho = m.group(1).strip().strip('"').rstrip("\\/")
+
+            if os.path.isdir(caminho):
+                return caminho
+
+    except (OSError, UnicodeError):
+        pass
+
+    return padrao
+
+
 print(tr("Fechando Rainmeter...", "Closing Rainmeter..."))
 
 os.system("taskkill /F /IM Rainmeter.exe >nul 2>&1")
+
+# encerra o monitor antigo, que continua rodando com a lista anterior
+subprocess.run([
+    "powershell", "-NoProfile", "-Command",
+    "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
+    "$_.CommandLine -like '*-File*check_network.ps1*' } | "
+    "ForEach-Object { Stop-Process -Id $_.ProcessId -Force }",
+], capture_output=True, creationflags=0x08000000)
 
 time.sleep(2)
 
 base_path = os.path.expanduser(r"~\Documents\Rainmeter")
 scripts_path = os.path.join(base_path, "Scripts")
-skin_path = os.path.join(base_path, "Skins", "illustro", "NetworkDevices")
+skin_path = os.path.join(localizar_skins_root(), "illustro", "NetworkDevices")
 
 os.makedirs(scripts_path, exist_ok=True)
 os.makedirs(skin_path, exist_ok=True)
@@ -72,7 +116,7 @@ if not os.path.exists(devices_ini):
     sys.exit()
 
 config = configparser.ConfigParser()
-config.read(devices_ini)
+config.read(devices_ini, encoding="utf-8-sig")
 
 devices = []
 
@@ -82,6 +126,8 @@ for section in config.sections():
 
     devices.append((name, ip))
 
+devices.sort(key=lambda d: chave_nome(d[0]))
+
 print("")
 print(tr("Gerando PowerShell...", "Generating PowerShell..."))
 print("")
@@ -90,6 +136,12 @@ ps_lines = []
 
 ps_lines.append('$mutex = New-Object System.Threading.Mutex($false, "SideMeterDevicesMutex")')
 ps_lines.append("if (-not $mutex.WaitOne(0, $false)) { exit }")
+ps_lines.append("")
+
+ps_lines.append('$tailscale = (Get-Command tailscale.exe -ErrorAction SilentlyContinue).Source')
+ps_lines.append('if (-not $tailscale -and (Test-Path "$env:ProgramFiles\\Tailscale\\tailscale.exe")) {')
+ps_lines.append('    $tailscale = "$env:ProgramFiles\\Tailscale\\tailscale.exe"')
+ps_lines.append("}")
 ps_lines.append("")
 
 ps_lines.append("while ($true)")
@@ -121,6 +173,11 @@ for i, (_, ip) in enumerate(devices, start=1):
         ps_lines.append(f'                $pc{i} = "ONLINE"')
         ps_lines.append("            }")
         ps_lines.append("        } catch {}")
+        ps_lines.append("    }")
+        # sem resposta ao ping comum: tenta pelo Tailscale (ignora o firewall do destino)
+        ps_lines.append(f'    if ($pc{i} -eq "OFFLINE" -and $tailscale) {{')
+        ps_lines.append(f'        & $tailscale ping --c 1 --timeout 3s --until-direct=false "{ip}" 2>&1 | Out-Null')
+        ps_lines.append(f'        if ($LASTEXITCODE -eq 0) {{ $pc{i} = "ONLINE" }}')
         ps_lines.append("    }")
         ps_lines.append("")
 
@@ -325,7 +382,7 @@ if os.path.exists(rainmeter_path):
 
     time.sleep(3)
 
-    os.system(f'"{rainmeter_path}" !ActivateConfig "illustro\\NetworkDevices" "SideMeterDevices.ini"')
+    subprocess.Popen([rainmeter_path, "!ActivateConfig", r"illustro\NetworkDevices", "SideMeterDevices.ini"])
 
 print("")
 print("====================================")

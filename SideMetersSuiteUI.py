@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import threading
 import time
+import unicodedata
 import urllib.request
 import urllib.error
 import webbrowser
@@ -37,7 +38,42 @@ INI_FILE = os.path.expanduser(r"~\Documents\Rainmeter\Scripts\devices.ini")
 EXE_NAME = "SideMeterDevices.exe"
 
 
-SKINS_ROOT = os.path.expanduser(r"~\Documents\Rainmeter\Skins")
+# {DETECTAR SKINPATH - 01/02}
+def chave_nome(nome):
+    # ordem alfabética ignorando maiúsculas e acentos
+    texto = unicodedata.normalize("NFKD", str(nome))
+    return "".join(c for c in texto if not unicodedata.combining(c)).casefold()
+
+
+def localizar_skins_root():
+    padrao = os.path.expanduser(r"~\Documents\Rainmeter\Skins")
+    ini = os.path.join(os.environ.get("APPDATA", ""), "Rainmeter", "Rainmeter.ini")
+
+    try:
+        with open(ini, "rb") as f:
+            dados = f.read()
+
+        if dados.startswith((b"\xff\xfe", b"\xfe\xff")):
+            texto = dados.decode("utf-16")
+        else:
+            texto = dados.decode("utf-8-sig", errors="replace")
+
+        m = re.search(r"(?im)^\s*SkinPath\s*=\s*(.+?)\s*$", texto)
+
+        if m:
+            caminho = m.group(1).strip().strip('"').rstrip("\\/")
+
+            if os.path.isdir(caminho):
+                return caminho
+
+    except (OSError, UnicodeError):
+        pass
+
+    return padrao
+
+
+# {DETECTAR SKINPATH - 02/02}
+SKINS_ROOT = localizar_skins_root()
 SKIN_DIR = os.path.join(SKINS_ROOT, "ServerMonitor")
 SCRIPTS_DIR = os.path.join(SKIN_DIR, "Scripts")
 RESOURCES_DIR = os.path.join(SKIN_DIR, "@Resources")
@@ -797,12 +833,15 @@ DynamicVariables=1
 Measure=WebParser
 URL=http://localhost:8085/data.json
 UpdateRate=2
-RegExp=(?s)"Text":"CPU Package"[^}]*?"Value":"(\d+)[^"]*C"
+; {TEMPERATURAS AMD - 01/05}
+RegExp=(?s)"Text":"(?:CPU Package|Core \(Tctl/Tdie\)|Core \(Tctl\)|Core \(Tdie\))"[^}]*?"Value":"(\d+)[^"]*C"
 
 [measureCPUTemp]
 Measure=WebParser
 URL=[measureCPUWeb]
 StringIndex=1
+; {TEMPERATURAS AMD - 02/05}
+Substitute="":"--"
 IfConditionMode=1
 IfCondition=(measureCPUTemp < 1)
 IfTrueAction=[!SetOption meterValueCPUTemp FontColor "#colorText#"][!UpdateMeter meterValueCPUTemp][!Redraw]
@@ -823,17 +862,23 @@ RegExp=(?s)"Text":"([^"]+)"[^}]*?"HardwareId":"/(?:intel|amd)cpu/[^"]*"
 Measure=WebParser
 URL=[measureCPUNameWeb]
 StringIndex=1
+; {NOME DO HARDWARE - 01/04}
+RegExpSubstitute=1
+Substitute="(?i)\s+w/\s+.*$":"","(?i)\s+with\s+.*$":""
 
 [measureGPUWeb]
 Measure=WebParser
 URL=http://localhost:8085/data.json
 UpdateRate=2
-RegExp=(?s)"Text":"GPU Core"[^}]*?"Value":"(\d+)[^"]*C"
+; {TEMPERATURAS AMD - 03/05}
+RegExp=(?s)"Text":"(?:GPU Core|GPU Hot Spot|GPU VR SoC)"[^}]*?"Value":"(\d+)[^"]*C"
 
 [measureGPUTemp]
 Measure=WebParser
 URL=[measureGPUWeb]
 StringIndex=1
+; {TEMPERATURAS AMD - 04/05}
+Substitute="":"--"
 IfConditionMode=1
 IfCondition=(measureGPUTemp < 1)
 IfTrueAction=[!SetOption meterValueGPUTemp FontColor "#colorText#"][!UpdateMeter meterValueGPUTemp][!Redraw]
@@ -854,7 +899,8 @@ RegExp=(?s)"Text":"([^"]+)"[^}]*?"HardwareId":"/gpu-[^"]*"
 Measure=WebParser
 URL=[measureGPUNameWeb]
 StringIndex=1
-Substitute="NVIDIA GeForce ":""
+; {NOME DO HARDWARE - 02/04}
+Substitute="NVIDIA GeForce ":""," Graphics":""
 
 [styleTitle]
 StringAlign=Center
@@ -912,7 +958,8 @@ MeterStyle=styleLeftText
 MeasureName=measureCPUName
 X=10
 Y=40
-W=190
+; {NOME DO HARDWARE - 03/04}
+W=150
 H=14
 Text=%1
 
@@ -1020,7 +1067,8 @@ MeterStyle=styleLeftText
 MeasureName=measureGPUName
 X=10
 Y=120
-W=190
+; {NOME DO HARDWARE - 04/04}
+W=150
 H=14
 Text=%1
 
@@ -1060,8 +1108,14 @@ def ler_texto(caminho):
         return dados.decode("cp1252", errors="replace")
 
 
+# {REABRIR RAINMETER - 01/06}
+RAINMETER_EXE_ULTIMO = None
+
+
 def localizar_rainmeter():
     candidatos = [
+        RAINMETER_EXE_ULTIMO,
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Rainmeter", "Rainmeter.exe"),
         os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe"),
         os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Rainmeter", "Rainmeter.exe"),
         os.path.join(os.environ.get("ProgramW6432", r"C:\Program Files"), "Rainmeter", "Rainmeter.exe"),
@@ -1074,18 +1128,33 @@ def localizar_rainmeter():
     return None
 
 
+# {REABRIR RAINMETER - 02/06}
 def rainmeter_esta_rodando():
     try:
         resultado = subprocess.run(
             ["tasklist", "/FI", "IMAGENAME eq Rainmeter.exe"],
             capture_output=True,
             text=True,
-            timeout=5
+            errors="replace",
+            timeout=5,
+            creationflags=0x08000000
         )
         return "Rainmeter.exe" in resultado.stdout
 
-    except (OSError, subprocess.TimeoutExpired):
-        return True
+    except Exception:
+        return False
+
+
+# {REABRIR RAINMETER - 03/06}
+def reabrir_rainmeter():
+    exe = localizar_rainmeter()
+
+    if exe and not rainmeter_esta_rodando():
+        try:
+            subprocess.Popen([exe])
+
+        except OSError:
+            pass
 
 
 def ativar_skin_rainmeter(skin_name, ini_filename, status_var=None, status_label=None):
@@ -1172,10 +1241,11 @@ def lhm_esta_rodando():
             ["tasklist", "/FI", "IMAGENAME eq LibreHardwareMonitor.exe"],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=5,
             creationflags=0x08000000
         )
-        return "LibreHardwareMonitor.exe" in resultado.stdout
+        return "LibreHardwareMonitor.exe" in (resultado.stdout or "")
 
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -1186,7 +1256,7 @@ def lhm_servidor_ativo():
         with urllib.request.urlopen(LHM_URL, timeout=2) as resposta:
             return resposta.status == 200
 
-    except (OSError, urllib.error.URLError, ValueError):
+    except Exception:
         return False
 
 
@@ -1248,7 +1318,7 @@ def abrir_lhm_como_admin(exe):
 
 root = tk.Tk()
 
-root.title("Side Meters Suite 1.5 - phobosfreeware.blogspot.com")
+root.title("Side Meters Suite 1.6 - phobosfreeware.blogspot.com")
 root.geometry("560x455")
 root.minsize(560, 455)
 
@@ -1310,6 +1380,12 @@ def montar_aba_sidemeterdevices(parent):
     tree.pack(side="left", fill="both", expand=True)
     scroll.pack(side="right", fill="y")
 
+    def ordenar():
+        itens = sorted(tree.get_children(), key=lambda i: chave_nome(tree.item(i)["values"][0]))
+
+        for posicao, item in enumerate(itens):
+            tree.move(item, "", posicao)
+
     def carregar():
         tree.delete(*tree.get_children())
 
@@ -1323,6 +1399,8 @@ def montar_aba_sidemeterdevices(parent):
             ip = cfg[sec].get("ip", "")
 
             tree.insert("", "end", values=(sec, ip))
+
+        ordenar()
 
     def adicionar():
         win = tk.Toplevel(root)
@@ -1373,6 +1451,7 @@ def montar_aba_sidemeterdevices(parent):
                 return
 
             tree.insert("", "end", values=(nome, ip))
+            ordenar()
 
             win.destroy()
 
@@ -1439,6 +1518,7 @@ def montar_aba_sidemeterdevices(parent):
                     en_ip.get().strip()
                 )
             )
+            ordenar()
 
             win.destroy()
 
@@ -1641,7 +1721,7 @@ def montar_aba_apimonitor(parent):
                 en_endereco.delete(0, "end")
                 en_endereco.insert(0, m.group(1))
 
-        except OSError:
+        except (OSError, UnicodeError):
             pass
 
     def gerar():
@@ -1838,9 +1918,9 @@ def montar_subaba_network(parent):
         if not os.path.exists(NETWORK_INI_PATH):
             return False
 
+        # {LEITURA NETWORK.INI - 01/01}
         try:
-            with open(NETWORK_INI_PATH, "r", encoding="utf-8") as f:
-                conteudo = f.read()
+            conteudo = ler_texto(NETWORK_INI_PATH)
 
         except OSError:
             return False
@@ -2028,12 +2108,17 @@ def montar_subaba_system(parent):
         except OSError:
             return False
 
-        return "measureGPUTemp" in conteudo
+        # {TEMPERATURAS AMD - 05/05}
+        return "measureGPUTemp" in conteudo and "GPU VR SoC" in conteudo
 
     def verificar_status_sistema():
         if os.path.exists(SYSTEM_INI_PATH):
             status_sistema_ini_label.configure(foreground="#0a7d2c")
-            status_sistema_ini_var.set(tr("System.ini original encontrado.", "Original System.ini found."))
+            # {CAMINHO DO SYSTEM.INI - 01/01}
+            status_sistema_ini_var.set(tr(
+                f"System.ini original encontrado em:\n  {SYSTEM_INI_PATH}",
+                f"Original System.ini found at:\n  {SYSTEM_INI_PATH}"
+            ))
         else:
             status_sistema_ini_label.configure(foreground="#c0392b")
             status_sistema_ini_var.set(tr(
@@ -2145,9 +2230,10 @@ def montar_subaba_system(parent):
 
     def coletar_lhm():
         try:
+            # o servidor respondendo já prova que está instalado e ativo
+            ativo = lhm_servidor_ativo()
             exe = localizar_lhm()
-            rodando = lhm_esta_rodando() if exe else False
-            ativo = lhm_servidor_ativo() if exe else False
+            rodando = ativo or lhm_esta_rodando()
             estado_lhm["resultado"] = (exe, rodando, ativo)
 
         except Exception:
@@ -2157,7 +2243,7 @@ def montar_subaba_system(parent):
             estado_lhm["pronto"] = True
 
     def renderizar_lhm(exe, rodando, ativo):
-        if not exe:
+        if not exe and not ativo:
             status_lhm_label.configure(foreground="#c0392b")
             status_lhm_var.set(tr(
                 "Não instalado. Clique em Instalar (usa o winget e pede permissão de administrador).",
@@ -2433,6 +2519,11 @@ def montar_subaba_system(parent):
 
         root.after(500, aguardar)
 
+    # botões ficam desabilitados até a primeira verificação terminar
+    botao_instalar_lhm.state(["disabled"])
+    botao_abrir_lhm.state(["disabled"])
+    status_lhm_var.set(tr("Verificando...", "Checking..."))
+
     botao_instalar_lhm.configure(command=instalar_lhm)
     botao_abrir_lhm.configure(command=ativar_lhm)
 
@@ -2463,7 +2554,26 @@ def backup_arquivo(caminho):
 
 
 def fechar_rainmeter_e_scripts():
+    # {REABRIR RAINMETER - 04/06}
+    global RAINMETER_EXE_ULTIMO
+
     flags = 0x08000000
+
+    try:
+        consulta = subprocess.run(
+            [
+                "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                "(Get-Process Rainmeter -ErrorAction SilentlyContinue | Select-Object -First 1).Path"
+            ],
+            capture_output=True, text=True, errors="replace", timeout=15, creationflags=flags
+        )
+        caminho_atual = consulta.stdout.strip()
+
+        if caminho_atual and os.path.exists(caminho_atual):
+            RAINMETER_EXE_ULTIMO = caminho_atual
+
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
     subprocess.run(["taskkill", "/F", "/IM", "Rainmeter.exe"], capture_output=True, creationflags=flags)
 
@@ -2563,7 +2673,8 @@ def resetar_tudo():
             with open(RUNLINKSPEED_VBS_PATH, "w", encoding="utf-8") as f:
                 f.write(RUNLINKSPEED_VBS_TEMPLATE)
 
-        except OSError as e:
+        # {REABRIR RAINMETER - 05/06}
+        except Exception as e:
             resultado["erro"] = str(e)
             return
 
@@ -2596,6 +2707,8 @@ def resetar_tudo():
         botao_reset.state(["!disabled"])
 
         if "erro" in resultado:
+            # {REABRIR RAINMETER - 06/06}
+            reabrir_rainmeter()
             messagebox.showerror(tr("Erro", "Error"), tr(f"Falha no reset:\n{resultado['erro']}", f"Reset failed:\n{resultado['erro']}"))
             return
 
