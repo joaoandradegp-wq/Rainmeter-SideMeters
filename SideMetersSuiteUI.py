@@ -1318,7 +1318,7 @@ def abrir_lhm_como_admin(exe):
 
 root = tk.Tk()
 
-root.title("Side Meters Suite 1.6 - phobosfreeware.blogspot.com")
+root.title("Side Meters Suite 1.7 - phobosfreeware.blogspot.com")
 root.geometry("560x455")
 root.minsize(560, 455)
 
