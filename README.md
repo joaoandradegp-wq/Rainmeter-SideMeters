@@ -8,7 +8,7 @@ Coleção de widgets e automações para Rainmeter, com foco em monitoramento de
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Em%20Expansão-brightgreen">
-  <img src="https://img.shields.io/badge/Versão-1.6-blue">
+  <img src="https://img.shields.io/badge/Versão-1.7-blue">
   <img src="https://img.shields.io/badge/Linguagem-Python-blue">
   <img src="https://img.shields.io/badge/Integração-Rainmeter-lightgrey">
   <img src="https://img.shields.io/badge/Language-PT--BR%20%7C%20EN-orange">
@@ -25,6 +25,8 @@ A aplicação permite configurar dispositivos, monitorar servidores e rede, atua
 ---
 
 ## 🧩 Módulos atuais
+
+A interface é organizada nas abas **Status de Dispositivos**, **Status do Servidor** e **Rainmeter** (com as subabas **Network** e **System**).
 
 * **SideMeterDevices** - Gerenciamento de dispositivos monitorados;
 * **CRT Terminal** - Monitoramento de servidores através de API;
@@ -52,16 +54,30 @@ A tradução vale para a interface, as mensagens, os diálogos e o programa **Si
 
 * Cadastro, edição e remoção de dispositivos
 * Suporte a IP, Hostname e DDNS
+* Lista em ordem alfabética, ignorando maiúsculas e acentos, na interface e na skin
+* As alterações são gravadas ao clicar em **Atualizar**
 * Geração automática do `devices.ini`
-* Verificação contínua em segundo plano (ping, ou porta quando informada como `host:porta`)
+* Verificação em segundo plano a cada 5 segundos (ping, ou porta quando informada como `host:porta`)
+* Sem resposta ao ping, tenta resolver o nome por DNS e, se o **Tailscale** estiver instalado, usa o `tailscale ping`
+* Encerra o monitor anterior antes de gerar o novo, para aplicar a lista atualizada
 * Indicação **ONLINE** / **OFFLINE** no Rainmeter
 
 ### CRT Terminal
 
-* Configuração de servidor através de API HTTP
+* Configuração de servidor através de API HTTP (`http://servidor:porta/api/monitor`)
 * Teste de conexão
 * Validação dos campos esperados
-* Atualização automática dos dados utilizados pelo Rainmeter
+* Aviso antes de gravar quando o servidor não responde ou faltam campos
+* Recupera o endereço já configurado ao abrir o programa
+* Atualização dos dados utilizados pelo Rainmeter a cada 2 segundos
+* Exibe CPU, temperatura, memória, swap, disco, IP, download e upload
+
+Campos esperados na resposta da API, no formato `CAMPO=valor`:
+
+```text
+CPU_USAGE  CPU_TEMP  RAM_PERCENT  SWAP_PERCENT  DISK_PERCENT
+DISK_USED  DISK_TOTAL  LAN_IP  DOWNLOAD  UPLOAD
+```
 
 ### Link Speed
 
@@ -75,25 +91,28 @@ A tradução vale para a interface, as mensagens, os diálogos e o programa **Si
 
 * CPU e RAM
 * Memória disponível
-* Temperatura da CPU
-* Temperatura da GPU
+* Temperaturas de CPU e GPU, em processadores e placas Intel, AMD e outras reconhecidas pelo LibreHardwareMonitor
 * Identificação do processador e GPU
-* Indicadores de temperatura
+* Identifica skins no modelo anterior, permitindo aplicar a atualização
 
 ### LibreHardwareMonitor
 
 * Instalação automática através do WinGet
 * Instalação das dependências necessárias
 * Configuração do Web Server na porta `8085`
-* Inicialização automática com privilégios administrativos
-* Verificação do status do servidor
-* Integração com a skin `System`
+* Inicialização automática no logon com privilégios administrativos
+* Reinício do programa quando está aberto sem o servidor
+* Verificação automática do status do servidor
+* Aplicação da skin `System` depois que o servidor é ativado
+* Sem o WinGet, abre a página de downloads para instalação manual
 
 ### Redefinir Tudo
 
-* Fecha o Rainmeter e recria as skins System, Network e Status de Dispositivos
+* Fecha o Rainmeter e os scripts em execução
+* Recria as skins System, Network (com Link Speed) e Status de Dispositivos
 * Mantém os dispositivos cadastrados
-* Gera cópia `.bak` dos arquivos substituídos
+* Gera cópia `.bak`, com data e hora, das skins System e Network e dos scripts do Link Speed
+* Reabre o Rainmeter, mesmo em caso de falha
 
 ---
 
@@ -109,16 +128,14 @@ Após a instalação, o programa pode configurar e iniciar o LibreHardwareMonito
 http://localhost:8085/data.json
 ```
 
-A skin System utiliza os sensores:
+A skin System utiliza o primeiro destes sensores que encontrar:
 
-```text
-CPU Package
-GPU Core
-```
+| Componente | Sensores |
+|---|---|
+| CPU | `CPU Package`, `Core (Tctl/Tdie)`, `Core (Tctl)`, `Core (Tdie)` |
+| GPU | `GPU Core`, `GPU Hot Spot`, `GPU VR SoC` |
 
-para apresentar as temperaturas no Rainmeter.
-
-Caso o LibreHardwareMonitor já esteja aberto, mas o Web Server esteja desativado, a interface informa que ele deve ser habilitado em:
+Caso o LibreHardwareMonitor já esteja aberto, mas o Web Server esteja desativado, clique em **Ativar** para reiniciá-lo com o servidor ligado. Se o servidor não responder, habilite-o manualmente em:
 
 ```text
 Options > Remote Web Server > Run
@@ -128,9 +145,9 @@ Options > Remote Web Server > Run
 
 ## 🚀 Como utilizar
 
-1. Instale o **Rainmeter**.
-2. Execute o **Side Meters Suite**.
-3. Selecione o módulo desejado.
+1. Instale o **Rainmeter** e carregue as skins **Network** e **System** do tema `illustro`.
+2. Mantenha o `SideMeterDevices.exe` na pasta de onde o Side Meters Suite é executado.
+3. Execute o **Side Meters Suite** e selecione o módulo desejado.
 4. Configure os parâmetros.
 5. Clique em **Adicionar** / **Add**, **Atualizar** / **Update** ou **Testar Conexão** / **Test Connection**, conforme o módulo.
 6. O programa gera ou atualiza os arquivos necessários e ativa a skin correspondente.
@@ -146,9 +163,26 @@ Rainmeter
            └── Status (atualizado automaticamente)
 ```
 
+### Executando a partir do código-fonte
+
+Requer Windows e Python 3 com Tkinter. Para gerar o executável usado pela interface:
+
+```bash
+pip install pyinstaller
+pyinstaller --onefile SideMeterDevices.py
+```
+
+Copie o `dist/SideMeterDevices.exe` para a pasta do projeto e, a partir dela, execute:
+
+```bash
+python SideMetersSuiteUI.py
+```
+
 ---
 
 ## 📂 Estrutura
+
+A pasta `Skins` é lida do `SkinPath` no `Rainmeter.ini`; o caminho abaixo é o padrão. A pasta `Scripts` e o `network_status.txt` ficam sempre em `Documents/Rainmeter`.
 
 ```text
 Documents/
@@ -169,7 +203,8 @@ Documents/
         │   ├── Network/
         │   │   ├── Network.ini
         │   │   ├── LinkSpeed.ps1
-        │   │   └── RunLinkSpeed.vbs
+        │   │   ├── RunLinkSpeed.vbs
+        │   │   └── linkspeed.txt
         │   │
         │   └── System/
         │       └── System.ini
@@ -198,6 +233,7 @@ Documents/
 * LibreHardwareMonitor
 * PawnIO
 * HTTP API
+* Tailscale (opcional)
 * WebParser
 
 ---
