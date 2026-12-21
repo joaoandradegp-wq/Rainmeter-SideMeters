@@ -8,8 +8,8 @@ Coleção de widgets e automações para Rainmeter, com foco em monitoramento de
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Em%20Expansão-brightgreen">
-  <img src="https://img.shields.io/badge/Versão-1.7-blue">
   <img src="https://img.shields.io/badge/Linguagem-Python-blue">
+  <img src="https://img.shields.io/badge/CPU-Intel%20%7C%20AMD-red">
   <img src="https://img.shields.io/badge/Integração-Rainmeter-lightgrey">
   <img src="https://img.shields.io/badge/Language-PT--BR%20%7C%20EN-orange">
 </p>
@@ -32,8 +32,18 @@ A interface é organizada nas abas **Status de Dispositivos**, **Status do Servi
 * **CRT Terminal** - Monitoramento de servidores através de API;
 * **Link Speed** - Monitoramento da velocidade do link;
 * **System CPU/RAM** - Monitoramento de CPU e memória;
-* **LibreHardwareMonitor** - Instalação, ativação e monitoramento de temperaturas de CPU e GPU;
-* **Redefinir Tudo** - Recria as skins no modelo da versão atual, mantendo os dispositivos cadastrados.
+* **LibreHardwareMonitor** - Instalação, ativação e monitoramento de temperaturas de CPU e GPU.
+
+---
+
+## 🚀 Como utilizar
+
+1. Instale o **[Rainmeter](https://www.rainmeter.net/)** e carregue as skins **Network** e **System** do tema `illustro`.
+2. Mantenha o `SideMeterDevices.exe` na pasta de onde o Side Meters Suite é executado.
+3. Execute o **Side Meters Suite** e selecione o módulo desejado.
+4. Configure os parâmetros.
+5. Clique em **Adicionar** / **Add**, **Atualizar** / **Update** ou **Testar Conexão** / **Test Connection**, conforme o módulo.
+6. O programa gera ou atualiza os arquivos necessários e ativa a skin correspondente.
 
 ---
 
@@ -139,43 +149,6 @@ Caso o LibreHardwareMonitor já esteja aberto, mas o Web Server esteja desativad
 
 ```text
 Options > Remote Web Server > Run
-```
-
----
-
-## 🚀 Como utilizar
-
-1. Instale o **Rainmeter** e carregue as skins **Network** e **System** do tema `illustro`.
-2. Mantenha o `SideMeterDevices.exe` na pasta de onde o Side Meters Suite é executado.
-3. Execute o **Side Meters Suite** e selecione o módulo desejado.
-4. Configure os parâmetros.
-5. Clique em **Adicionar** / **Add**, **Atualizar** / **Update** ou **Testar Conexão** / **Test Connection**, conforme o módulo.
-6. O programa gera ou atualiza os arquivos necessários e ativa a skin correspondente.
-
-Para o monitoramento de temperatura:
-
-```text
-Rainmeter
-   └── System
-       └── LibreHardwareMonitor
-           ├── Instalar
-           ├── Ativar
-           └── Status (atualizado automaticamente)
-```
-
-### Executando a partir do código-fonte
-
-Requer Windows e Python 3 com Tkinter. Para gerar o executável usado pela interface:
-
-```bash
-pip install pyinstaller
-pyinstaller --onefile SideMeterDevices.py
-```
-
-Copie o `dist/SideMeterDevices.exe` para a pasta do projeto e, a partir dela, execute:
-
-```bash
-python SideMetersSuiteUI.py
 ```
 
 ---
