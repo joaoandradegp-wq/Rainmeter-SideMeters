@@ -38,7 +38,7 @@ A interface é organizada nas abas **Status de Dispositivos**, **Status do Servi
 
 ## 🚀 Como utilizar
 
-1. Instale o **[Rainmeter](https://www.rainmeter.net/)** e carregue as skins **Network** e **System** do tema `illustro`.
+1. Instale o [Rainmeter](https://www.rainmeter.net/) e carregue as skins **Network** e **System** do tema `illustro`.
 2. Mantenha o `SideMeterDevices.exe` na pasta de onde o Side Meters Suite é executado.
 3. Execute o **Side Meters Suite** e selecione o módulo desejado.
 4. Configure os parâmetros.
