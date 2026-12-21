@@ -40,7 +40,6 @@ EXE_NAME = "SideMeterDevices.exe"
 
 # {DETECTAR SKINPATH - 01/02}
 def chave_nome(nome):
-    # ordem alfabética ignorando maiúsculas e acentos
     texto = unicodedata.normalize("NFKD", str(nome))
     return "".join(c for c in texto if not unicodedata.combining(c)).casefold()
 
@@ -2230,7 +2229,6 @@ def montar_subaba_system(parent):
 
     def coletar_lhm():
         try:
-            # o servidor respondendo já prova que está instalado e ativo
             ativo = lhm_servidor_ativo()
             exe = localizar_lhm()
             rodando = ativo or lhm_esta_rodando()
@@ -2519,7 +2517,6 @@ def montar_subaba_system(parent):
 
         root.after(500, aguardar)
 
-    # botões ficam desabilitados até a primeira verificação terminar
     botao_instalar_lhm.state(["disabled"])
     botao_abrir_lhm.state(["disabled"])
     status_lhm_var.set(tr("Verificando...", "Checking..."))

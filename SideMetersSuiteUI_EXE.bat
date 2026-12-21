@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ==========================================
-echo  Side Meters Suite - gerar executaveis
+echo  Side Meters Suite - Gerar Executaveis
 echo ==========================================
 echo.
 

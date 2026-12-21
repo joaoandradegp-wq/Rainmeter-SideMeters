@@ -23,7 +23,6 @@ def tr(pt, en):
 
 
 def chave_nome(nome):
-    # ordem alfabética ignorando maiúsculas e acentos
     texto = unicodedata.normalize("NFKD", str(nome))
     return "".join(c for c in texto if not unicodedata.combining(c)).casefold()
 
@@ -59,7 +58,6 @@ print(tr("Fechando Rainmeter...", "Closing Rainmeter..."))
 
 os.system("taskkill /F /IM Rainmeter.exe >nul 2>&1")
 
-# encerra o monitor antigo, que continua rodando com a lista anterior
 subprocess.run([
     "powershell", "-NoProfile", "-Command",
     "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
@@ -174,7 +172,6 @@ for i, (_, ip) in enumerate(devices, start=1):
         ps_lines.append("            }")
         ps_lines.append("        } catch {}")
         ps_lines.append("    }")
-        # sem resposta ao ping comum: tenta pelo Tailscale (ignora o firewall do destino)
         ps_lines.append(f'    if ($pc{i} -eq "OFFLINE" -and $tailscale) {{')
         ps_lines.append(f'        & $tailscale ping --c 1 --timeout 3s --until-direct=false "{ip}" 2>&1 | Out-Null')
         ps_lines.append(f'        if ($LASTEXITCODE -eq 0) {{ $pc{i} = "ONLINE" }}')
